@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerta Paute</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ceniza:#eceee8;--tinta:#1d2a24;--musgo:#3d5a47;--alto:#b3261e;--medio:#c77700;--bajo:#4f7f52;--linea:#c9cdc3}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Atkinson Hyperlegible",system-ui,sans-serif;background:var(--ceniza);color:var(--tinta);display:flex;flex-direction:column;height:100dvh}
+header{padding:.7rem 1rem;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--linea)}
+h1{font-size:1.15rem;margin:0}
+.sos{font-size:.85rem}
+#mapa{flex:1;min-height:40vh}
+section.lista{max-height:32vh;overflow:auto;padding:.5rem 1rem;border-top:1px solid var(--linea);background:#f6f7f3}
+.item{display:flex;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--linea);font-size:.95rem}
+.etq{flex:none;width:.7rem;border-radius:2px}
+.alto .etq{background:var(--alto)}.medio .etq{background:var(--medio)}.bajo .etq{background:var(--bajo)}
+.vacio{color:#55625a;font-size:.95rem;padding:.4rem 0}
+button.principal{position:fixed;right:1rem;bottom:34vh;background:var(--tinta);color:#fff;border:0;border-radius:2rem;padding:.9rem 1.3rem;font:700 1rem inherit;font-family:inherit;box-shadow:0 2px 8px #0004;z-index:1000}
+dialog{border:0;border-radius:.6rem;padding:1.2rem;width:min(92vw,28rem);background:var(--ceniza);color:var(--tinta)}
+dialog::backdrop{background:#0006}
+label{display:block;margin:.8rem 0 .25rem;font-weight:700}
+select,textarea,button.sec{width:100%;font:inherit;padding:.6rem;border:1px solid var(--tinta);border-radius:.4rem;background:#fff}
+textarea{min-height:6rem}
+.fila{display:flex;gap:.6rem;margin-top:1rem}
+.fila button{flex:1;padding:.7rem;font:700 1rem inherit;font-family:inherit;border-radius:.4rem;border:1px solid var(--tinta);cursor:pointer}
+.enviar{background:var(--tinta);color:#fff}
+.msg{margin-top:.8rem;font-size:.95rem}
+:focus-visible{outline:3px solid #1a5fb4;outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Alerta Paute</h1>
+    <a href="#" id="abrir-privacidad" style="font-size:0.75rem; color:#3d5a47; text-decoration:underline;">Aviso de Privacidad (LOPDP)</a>
+  </div>
+  <span class="sos">Peligro inmediato: llama al <b>ECU 911</b></span>
+</header>
+<div id="mapa" role="application" aria-label="Mapa de alertas validadas"></div>
+<section class="lista" id="lista" aria-live="polite"></section>
+<button class="principal" id="abrir">Reportar un evento</button>
+
+<dialog id="dlg-privacidad">
+  <h2 style="margin-top:0">Aviso de Privacidad (LOPDP)</h2>
+  <div style="font-size:0.85rem; line-height:1.45; max-height:60vh; overflow-y:auto;">
+    <p><strong>Responsable del Tratamiento:</strong> Proyecto Comunitario de Alerta Temprana Paute en colaboración con actores locales de gestión de riesgos y bomberos.</p>
+    <p><strong>Finalidad:</strong> Recepción y triage de reportes ciudadanos sobre conatos de incendios forestales y deslizamientos en el cantón Paute para protección ciudadana.</p>
+    <p><strong>Minimización y Anonimato:</strong> No se solicitan ni almacenan nombres, números de cédula, correos ni teléfonos. El reporte es estrictamente anónimo. La dirección IP se procesa temporalmente en memoria (máximo 10 minutos) con el fin exclusivo de mitigar spam y ataques automatizados, sin ser persistida en las alertas públicas.</p>
+    <p><strong>Conservación:</strong> Los reportes se conservan por un plazo máximo de 90 días con fines estadísticos y de mejora de la respuesta ante emergencias.</p>
+    <p><strong>Derechos del Titular:</strong> En cumplimiento de la Ley Orgánica de Protección de Datos Personales (LOPDP) del Ecuador, usted puede consultar sobre las políticas de seguridad y tratamiento de la información técnica del sistema.</p>
+  </div>
+  <div class="fila" style="margin-top:1rem">
+    <button type="button" id="cerrar-privacidad" class="enviar">Entendido y Cerrar</button>
+  </div>
+</dialog>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 style="margin:0">Reportar un evento</h2>
+    <label for="tipo">¿Qué ocurre?</label>
+    <select id="tipo"><option value="incendio">Incendio o humo</option><option value="deslizamiento">Derrumbe o deslizamiento</option><option value="otro">Otro riesgo</option></select>
+    <label for="desc">Describe lo que ves (mínimo 10 letras)</label>
+    <textarea id="desc" maxlength="600" required placeholder="Ej.: Humo y llamas en el cerro, cerca de unas casas"></textarea>
+    <label>Ubicación</label>
+    <button type="button" class="sec" id="gps">Usar mi ubicación actual</button>
+    <div class="msg" id="ubi">Toca el mapa o usa tu ubicación.</div>
+    <div class="fila"><button type="button" id="cerrar">Cancelar</button><button type="submit" class="enviar">Enviar reporte</button></div>
+    <div class="msg" id="resp" role="status"></div>
+  </form>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const mapa=L.map("mapa").setView([-2.78,-78.76],12);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"© OpenStreetMap"}).addTo(mapa);
+const capa=L.layerGroup().addTo(mapa), capaFocos=L.layerGroup().addTo(mapa);
+const color={alto:"#b3261e",medio:"#c77700",bajo:"#4f7f52"};
+let punto=null, marca=null;
+
+function poner(lat,lng){punto={lat,lng};if(marca)marca.setLatLng([lat,lng]);else marca=L.marker([lat,lng]).addTo(mapa);
+  $("ubi").textContent=`Ubicación elegida: ${lat.toFixed(5)}, ${lng.toFixed(5)}`}
+mapa.on("click",e=>{if($("dlg").open)return;poner(e.latlng.lat,e.latlng.lng)});
+
+async function cargar(){
+  try{
+    const a=await (await fetch("/api/alertas")).json();
+    capa.clearLayers();$("lista").textContent="";
+    if(!a.length){const d=document.createElement("div");d.className="vacio";d.textContent="No hay alertas validadas en las últimas 72 horas.";$("lista").append(d)}
+    a.forEach(x=>{
+      L.circleMarker([x.lat,x.lng],{radius:9,color:color[x.nivel],fillOpacity:.7}).addTo(capa).bindPopup(`${x.tipo} (${x.nivel})`);
+      const it=document.createElement("div");it.className="item "+x.nivel;
+      const e=document.createElement("span");e.className="etq";
+      const t=document.createElement("span");t.textContent=`${x.tipo} · nivel ${x.nivel} · ${x.resumen}`;
+      it.append(e,t);$("lista").append(it)});
+    const f=await (await fetch("/api/focos")).json();
+    capaFocos.clearLayers();
+    f.forEach(p=>L.circleMarker([p.lat,p.lng],{radius:5,color:"#7a2e0e",weight:1,fillOpacity:.5}).addTo(capaFocos).bindPopup("Foco de calor satelital (sin verificar)"));
+  }catch(e){$("lista").textContent="No se pudo cargar la información. Revisa tu conexión."}
+}
+$("abrir-privacidad").onclick=ev=>{ev.preventDefault();$("dlg-privacidad").showModal()};
+$("cerrar-privacidad").onclick=()=>$("dlg-privacidad").close();
+$("abrir").onclick=()=>{$("resp").textContent="";$("dlg").showModal()};
+$("cerrar").onclick=()=>$("dlg").close();
+$("gps").onclick=()=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>{poner(p.coords.latitude,p.coords.longitude);mapa.setView([p.coords.latitude,p.coords.longitude],15)},()=>$("ubi").textContent="No se pudo obtener tu ubicación. Toca el mapa para elegirla."):0;
+$("form").onsubmit=async ev=>{
+  ev.preventDefault();
+  if(!punto){$("resp").textContent="Falta la ubicación: usa el botón o toca el mapa.";return}
+  const r=await fetch("/api/reportes",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({tipo:$("tipo").value,descripcion:$("desc").value,lat:punto.lat,lng:punto.lng})});
+  const j=await r.json();
+  $("resp").textContent=r.ok?j.mensaje:(typeof j.detail==="string"?j.detail:"Revisa que la descripción tenga al menos 10 letras.");
+  if(r.ok){$("desc").value=""}
+};
+cargar();setInterval(cargar,60000);
+</script>
+</body>
+</html>
